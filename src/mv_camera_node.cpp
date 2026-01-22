@@ -78,10 +78,12 @@ public:
     // https://github.com/ros-visualization/rqt/issues/187
     bool use_sensor_data_qos = this->declare_parameter("use_sensor_data_qos", false);
     auto qos = use_sensor_data_qos ? rmw_qos_profile_sensor_data : rmw_qos_profile_default;
-    camera_pub_ = image_transport::create_camera_publisher(this, "image_raw", qos);
+    camera_name_ = this->declare_parameter("camera_name", "mv_camera");
+    frame_id_ = this->declare_parameter("frame_id", camera_name_ + "_optical_frame");
+    std::string camera_topic = this->declare_parameter("camera_topic", camera_name_ + "/image");
+    camera_pub_ = image_transport::create_camera_publisher(this, camera_topic, qos);
 
     // Load camera info
-    camera_name_ = this->declare_parameter("camera_name", "mv_camera");
     camera_info_manager_ =
       std::make_unique<camera_info_manager::CameraInfoManager>(this, camera_name_);
     auto camera_info_url = this->declare_parameter(
@@ -100,7 +102,7 @@ public:
     capture_thread_ = std::thread{[this]() -> void {
       RCLCPP_INFO(this->get_logger(), "Publishing image!");
 
-      image_msg_.header.frame_id = "camera_optical_frame";
+      image_msg_.header.frame_id = frame_id_;
       image_msg_.encoding = "rgb8";
 
       while (rclcpp::ok()) {
@@ -110,12 +112,13 @@ public:
           if (flip_image_) {
             CameraFlipFrameBuffer(image_msg_.data.data(), &s_frame_info_, 3);
           }
-          camera_info_msg_.header.stamp = image_msg_.header.stamp = this->now();
+          image_msg_.header.stamp = this->now();
           image_msg_.height = s_frame_info_.iHeight;
           image_msg_.width = s_frame_info_.iWidth;
           image_msg_.step = s_frame_info_.iWidth * 3;
           image_msg_.data.resize(s_frame_info_.iWidth * s_frame_info_.iHeight * 3);
 
+          camera_info_msg_.header = image_msg_.header;
           camera_pub_.publish(image_msg_, camera_info_msg_);
 
           // 在成功调用CameraGetImageBuffer后，必须调用CameraReleaseImageBuffer来释放获得的buffer。
@@ -297,6 +300,7 @@ private:
 
   bool flip_image_;
 
+  std::string frame_id_;
   std::string camera_name_;
   std::unique_ptr<camera_info_manager::CameraInfoManager> camera_info_manager_;
   sensor_msgs::msg::CameraInfo camera_info_msg_;

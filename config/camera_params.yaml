@@ -1,6 +1,9 @@
-/mv_camera:
+/mindvision_camera:
   ros__parameters:
-    camera_name: mv_camera
+    camera_info_url: "package://mindvision_camera/config/camera_info.yaml"
+    use_sensor_data_qos: false
+    camera_name: "mv_camera"
+    # frame_id: "optical_frame"     # If not set, it will be set as <camera_name>_optical_frame
 
-    exposure_time: 6000
-    analog_gain: 32
+    exposure_time: 6000             # Unit: us
+    analog_gain: 32                 # Analog gain value
